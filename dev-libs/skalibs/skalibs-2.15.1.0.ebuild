@@ -5,21 +5,24 @@ EAPI=8
 
 inherit toolchain-funcs
 
-DESCRIPTION="A small scripting language for use in init scripts and other system tasks"
-HOMEPAGE="https://skarnet.org/software/execline"
-SRC_URI="https://git.skarnet.org/cgit/execline/snapshot/${P}.tar.gz"
+DESCRIPTION="A set of general-purpose C programming libraries"
+HOMEPAGE="https://www.skarnet.org/software/skalibs/"
+SRC_URI="https://www.skarnet.org/software/${PN}/${P}.tar.gz"
 
 LICENSE="ISC"
 SLOT="0/$(ver_cut 1-2)"
 KEYWORDS="~alpha ~amd64 ~arm ~arm64 ~mips ~ppc ~ppc64 ~riscv x86"
 
-IUSE="+static-libs shared-libs static-libc"
-RDEPEND=">=dev-libs/skalibs-2.15.0.0:="
-DEPEND="${RDEPEND}"
+IUSE="+shared-libs static-libs"
+
+HTML_DOCS=( doc/. )
 
 src_prepare() {
 	default
+
+	# Avoid QA warning for LDFLAGS addition
 	sed -i -e 's/.*-Wl,--hash-style=both$/:/' configure || die
+
 	sed -i -e '/AR := /d' -e '/RANLIB := /d' Makefile || die
 }
 
@@ -27,17 +30,18 @@ src_configure() {
 	tc-export AR CC RANLIB
 
 	local myconf=(
-		--bindir=/bin
+		--datadir=/etc
 		--dynlibdir="/$(get_libdir)"
 		--libdir="/usr/$(get_libdir)/${PN}"
-		--with-dynlib="/$(get_libdir)"
-		--with-lib="/usr/$(get_libdir)/skalibs"
-		--with-sysdeps="/usr/$(get_libdir)/skalibs"
+		--sysdepdir="/usr/$(get_libdir)/${PN}/"
+		--sysconfdir=/etc
+
 		--enable-pkgconfig
 		--pkgconfdir="/usr/$(get_libdir)/pkgconfig"
-		$(use_enable shared-libs shared)
-		$(usex static-libs "--enable-static --enable-allstatic" "--disable-static --disable-allstatic")
-		$(use_enable static-libc)
+		--enable-clock
+		--enable-ipv6
+		$(usex static-libs "--enable-static" "--disable-static")
+		$(usex shared-libs "--enable-shared" "--disable-shared")
 	)
 
 	econf "${myconf[@]}"
