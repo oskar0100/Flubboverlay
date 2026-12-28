@@ -53,8 +53,6 @@ src_compile() {
     pnpm exec electron-builder --linux dir --$(usex arm64 arm64 x64) || die
 }
 
-
-
 QA_PREBUILT="opt/Vesktop/*"
 
 src_install() {
