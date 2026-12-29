@@ -51,6 +51,13 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "bump/vesktop-$v"
           git add net-im/vesktop
-          git commit -m "Vesktop Update"
+          git commit -m "net-im/vesktop: add $v"
           git push origin HEAD
-          gh pr create --fill --base main --head "bump/vesktop-$v"
+          gh pr create --fill --base main --head "bump/vesktop-$v" --assignee oskar0100
+
+      - name: Notify
+        if: steps.check.outputs.new
+        run: |
+          curl -H "Click: https://github.com/${{ github.repository }}/pulls" \
+            -d "Vesktop ${{ steps.check.outputs.new }} PR is ready" \
+            "https://ntfy.sh/${{ secrets.NTFY_TOPIC }}"
