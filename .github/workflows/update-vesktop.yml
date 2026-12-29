@@ -1,0 +1,56 @@
+name: update vesktop
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for a new release
+        id: check
+        run: |
+          tag=$(gh release view --repo Vencord/Vesktop --json tagName -q .tagName)
+          new=${tag#v}
+          cd net-im/vesktop
+          compgen -G "vesktop-${new}*.ebuild" >/dev/null && exit 0
+          if [ -n "$(git ls-remote --heads origin "bump/vesktop-${new}")" ]; then exit 0; fi
+          old=$(ls vesktop-*.ebuild | sort -V | tail -n1)
+          cp "$old" "vesktop-${new}.ebuild"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+
+      - name: Regenerate Manifest
+        if: steps.check.outputs.new
+        run: |
+          for r in gentoo guru; do
+            git clone --depth 1 "https://github.com/gentoo-mirror/$r" "/tmp/$r"
+          done
+          printf '[guru]\nlocation = /var/db/repos/guru\n' > /tmp/guru.conf
+          docker run --rm \
+            -v /tmp/gentoo:/var/db/repos/gentoo \
+            -v /tmp/guru:/var/db/repos/guru \
+            -v /tmp/guru.conf:/etc/portage/repos.conf/guru.conf \
+            -v "$PWD:/overlay" -w /overlay/net-im/vesktop \
+            gentoo/stage3 \
+            ebuild "vesktop-${{ steps.check.outputs.new }}.ebuild" manifest
+
+      - name: Open pull request
+        if: steps.check.outputs.new
+        run: |
+          v=${{ steps.check.outputs.new }}
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "bump/vesktop-$v"
+          git add net-im/vesktop
+          git commit -m "Vesktop Update"
+          git push origin HEAD
+          gh pr create --fill --base main --head "bump/vesktop-$v"
